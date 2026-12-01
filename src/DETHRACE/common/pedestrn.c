@@ -3992,10 +3992,23 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
     br_model* car_model;
     br_scalar distance;
     br_scalar t;
+#ifdef DETHRACE_3DFX_PATCH
+    int use_line_actor;
+#endif
 
     the_time = GetTotalTime();
 #ifdef DETHRACE_3DFX_PATCH
+    // Only set up the line actor when there is a ray to draw
+    use_line_actor = 0;
     if (gNo_2d_effects) {
+        for (i = 0; i < COUNT_OF(gProximity_rays); i++) {
+            if (gProximity_rays[i].start_time != 0) {
+                use_line_actor = 1;
+                break;
+            }
+        }
+    }
+    if (use_line_actor) {
         BrActorRemove(gLine_actor);
         BrActorAdd(pCamera, gLine_actor);
         gLine_material->extra_prim = gProxRayBlendTokens;
@@ -4075,7 +4088,7 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
     }
     EndPipingSession();
 #ifdef DETHRACE_3DFX_PATCH
-    if (gNo_2d_effects) {
+    if (use_line_actor) {
         gLine_material->extra_prim = NULL;
         BrMaterialUpdate(gLine_material, BR_MATU_EXTRA_PRIM);
         BrActorRemove(gLine_actor);
