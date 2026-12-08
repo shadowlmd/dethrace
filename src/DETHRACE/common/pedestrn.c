@@ -1388,8 +1388,24 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
             pPedestrian->instruction_direction = -pPedestrian->instruction_direction;
             gInitial_instruction = NULL;
             if (PedestrianNextInstruction(pPedestrian, pDanger_level, 0, 1) != 0) {
+#if defined(DETHRACE_FIX_BUGS)
+                // The ped hit the end of its path while fleeing. Dropping to action #0 here
+                // also resets last_action_change, so MungePedestrianAction picks the flee
+                // action again on the next frame if its reaction_time is 0, and the ped
+                // flips between standing and running every frame. Keep the current action.
+#else
                 ChangeActionTo(pPedestrian, 0, 0);
+#endif
             }
+#if defined(DETHRACE_FIX_BUGS)
+            // If the reversed path still leads towards the danger, both ways are bad and
+            // the ped would flip direction again on the next frame, and on every frame
+            // after that. Commit to this direction until the next waypoint;
+            // PedestrianNextInstruction clears irreversable on arrival.
+            if (BrVector3Dot(&pPedestrian->direction, pDanger_direction) > 0.f) {
+                pPedestrian->irreversable = 1;
+            }
+#endif
         }
         if (pPedestrian->last_special_volume != NULL
             && pPedestrian->last_special_volume->viscosity_multiplier != 1.f) {
@@ -1403,6 +1419,16 @@ void MungePedestrianPath(tPedestrian_data* pPedestrian, float pDanger_level, br_
         if (BrVector3Dot(&pPedestrian->direction, &over_shoot) > 0.f) {
             gInitial_instruction = NULL;
             PedestrianNextInstruction(pPedestrian, pDanger_level, 0, 1);
+#if defined(DETHRACE_FIX_BUGS)
+            // A fleeing ped reaches a waypoint heading away from the danger, so turning back
+            // leads towards it. If the next leg leads towards it too, the flip above would
+            // send the ped back and forth between the two every frame. Commit to the next
+            // leg, as above.
+            if (pDanger_level != 0.f
+                && BrVector3Dot(&pPedestrian->direction, pDanger_direction) > 0.f) {
+                pPedestrian->irreversable = 1;
+            }
+#endif
         }
     }
 
@@ -1533,7 +1559,22 @@ float CalcPedestrianDangerLevel(tPedestrian_data* pPedestrian, br_vector3* pDang
     for (i = 0; i < gNum_active_cars; i++) {
         car = gActive_car_list[i];
         if (car->driver == eDriver_local_human) {
-            pPedestrian->car_to_ped = FastScalarArcTan2(ped_pos->v[X] - gCamera_to_world.m[3][X], ped_pos->v[Z] - gCamera_to_world.m[3][Z]);
+#if defined(DETHRACE_FIX_BUGS)
+            // MungePedModel adds the current frame's sprite X offset to the actor position
+            // (and keeps it in offset), so ped_pos moves whenever the frame changes. Near a
+            // bearing boundary that is enough to pick another sequence, whose frames have
+            // other offsets, which moves ped_pos back: the sequence flips every frame with
+            // both the ped and the car standing still. Measure from the ped's real
+            // position. This only holds for a ped on the ground; offset means something
+            // else while it is spinning or stuck to a car.
+            if (pPedestrian->spin_period == 0.f
+                && pPedestrian->actor->parent == gDont_render_actor) {
+                pPedestrian->car_to_ped = FastScalarArcTan2(ped_pos->v[X] - pPedestrian->offset.v[X] - gCamera_to_world.m[3][X], ped_pos->v[Z] - gCamera_to_world.m[3][Z]);
+            } else
+#endif
+            {
+                pPedestrian->car_to_ped = FastScalarArcTan2(ped_pos->v[X] - gCamera_to_world.m[3][X], ped_pos->v[Z] - gCamera_to_world.m[3][Z]);
+            }
         }
         if (gBlind_pedestrians) {
             return car->keys.horn ? 100 : 0;
