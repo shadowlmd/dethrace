@@ -476,6 +476,7 @@ static const char* gamepad_input_names[eGamepad_input_count] = {
 static const char* gamepad_action_names[eGamepad_action_count] = {
     "Accelerate", "SteerLeft", "SteerRight", "Handbrake", "GearDown", "Horn", "Recovery", "Repair", "Cockpit", "Map", "Menu",
     "LookLeft", "LookForward", "LookRight", "Pratcam",
+    "CameraZoomIn", "CameraZoomOut", "CameraLeft", "CameraRight", "CameraReset",
     "MenuConfirm", "MenuBack"
 };
 static const char* gamepad_axis_names[] = { "None", "LeftStickX", "RightStickX", "LT", "RT" };
@@ -503,6 +504,11 @@ static void Harness_DefaultGamepadConfig(void) {
     Harness_SetGamepadBinding(eGamepad_action_look_forward, eGamepad_input_right_stick_up, -1);
     Harness_SetGamepadBinding(eGamepad_action_look_right, eGamepad_input_right_stick_right, -1);
     Harness_SetGamepadBinding(eGamepad_action_pratcam, eGamepad_button_dpad_left, -1);
+    Harness_SetGamepadBinding(eGamepad_action_camera_zoom_in, -1, -1);
+    Harness_SetGamepadBinding(eGamepad_action_camera_zoom_out, -1, -1);
+    Harness_SetGamepadBinding(eGamepad_action_camera_left, -1, -1);
+    Harness_SetGamepadBinding(eGamepad_action_camera_right, -1, -1);
+    Harness_SetGamepadBinding(eGamepad_action_camera_reset, -1, -1);
     Harness_SetGamepadBinding(eGamepad_action_menu_confirm, eGamepad_button_a, -1);
     Harness_SetGamepadBinding(eGamepad_action_menu_back, eGamepad_button_x, eGamepad_button_start);
     c->steer = eGamepad_axis_left_x;
