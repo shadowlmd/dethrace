@@ -9,8 +9,9 @@
 // (Escape). The right stick moves the mouse cursor; while the cursor is shown, MenuConfirm is the
 // left mouse button instead of Enter. The game hides the cursor when a key is pressed (the d-pad,
 // for example), so MenuConfirm is Enter again after that. During the race the actions of
-// [Gamepad] apply; Pratcam switches the pratcam. Once the race is over, a fresh press of
-// MenuConfirm is Enter, which cuts the wait after the race (the time bonus count included) short.
+// [Gamepad] apply; Pratcam switches the pratcam, and the Camera actions turn and zoom the external
+// camera like the arrow keys. Once the race is over, a fresh press of MenuConfirm is Enter, which
+// cuts the wait after the race (the time bonus count included) short.
 // Rumble: light when running over a pedestrian, strong when crashing into another car.
 
 #include "constants.h"
@@ -57,6 +58,11 @@ static const struct {
     { eGamepad_action_look_left, KEYMAP_LOOK_LEFT },
     { eGamepad_action_look_forward, KEYMAP_LOOK_FORWARD },
     { eGamepad_action_look_right, KEYMAP_LOOK_RIGHT },
+    // The external camera (PollCameraControls); in the map they scroll it (CheckMapRenderMove)
+    { eGamepad_action_camera_zoom_in, KEYMAP_MOVE_UP },
+    { eGamepad_action_camera_zoom_out, KEYMAP_MOVE_DOWN },
+    { eGamepad_action_camera_left, KEYMAP_MOVE_LEFT },
+    { eGamepad_action_camera_right, KEYMAP_MOVE_RIGHT },
 };
 
 static int GamepadInputHeld(const tHarness_gamepad_state* pState, int pInput) {
@@ -153,6 +159,12 @@ static void GamepadRaceKeys(int* pKeys, int pMark) {
     }
     if (GamepadActionHeld(&gGamepad, eGamepad_action_pratcam)) {
         GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_PRATCAM]);
+    }
+    // The game has no key of its own for this: left and right held together turn the camera
+    // back behind the car (PollCameraControls). The zoom stays as it is
+    if (GamepadActionHeld(&gGamepad, eGamepad_action_camera_reset)) {
+        GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_MOVE_LEFT]);
+        GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_MOVE_RIGHT]);
     }
     // Once the race is over, Enter ends the wait after it (MungeRaceFinished)
     if (!gRace_finished) {

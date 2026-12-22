@@ -71,6 +71,11 @@ typedef enum tHarness_gamepad_action {
     eGamepad_action_look_forward,
     eGamepad_action_look_right,
     eGamepad_action_pratcam,
+    eGamepad_action_camera_zoom_in,
+    eGamepad_action_camera_zoom_out,
+    eGamepad_action_camera_left,
+    eGamepad_action_camera_right,
+    eGamepad_action_camera_reset,
     eGamepad_action_menu_confirm,
     eGamepad_action_menu_back,
     eGamepad_action_count
