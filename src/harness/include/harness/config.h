@@ -125,6 +125,8 @@ typedef struct tHarness_game_config {
     int game_completed;
 
     int install_signalhandler;
+    // size of the per-frame pedestrian render queue (original: 100)
+    int max_visible_pedestrians;
     // use a connected gamepad, and its layout ([Gamepad])
     int gamepad;
     tHarness_gamepad_config gamepad_config;

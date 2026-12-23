@@ -299,6 +299,8 @@ int Harness_Init(int* argc, char* argv[]) {
 
     // install signal handler
     harness_game_config.install_signalhandler = 1;
+    // original pedestrian render queue size
+    harness_game_config.max_visible_pedestrians = 100;
 
     // first load ini file if exists
     Harness_ProcessIniFile();
@@ -620,6 +622,14 @@ static int Harness_Ini_Callback(void* user, const char* section, const char* nam
         harness_game_config.physics_per_frame = (value[0] == '1');
     } else if (MATCH("General", "Gamepad")) {
         harness_game_config.gamepad = (value[0] == '1');
+    } else if (MATCH("General", "MaxVisiblePedestrians")) {
+        i = atoi(value);
+        if (i < 100) {
+            i = 100;
+        } else if (i > 10000) {
+            i = 10000;
+        }
+        harness_game_config.max_visible_pedestrians = i;
     }
 
     else if (strcmp(section, "Gamepad") == 0) {
