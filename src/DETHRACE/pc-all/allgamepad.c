@@ -10,8 +10,9 @@
 // left mouse button instead of Enter. The game hides the cursor when a key is pressed (the d-pad,
 // for example), so MenuConfirm is Enter again after that. During the race the actions of
 // [Gamepad] apply; Pratcam switches the pratcam, and the Camera actions turn and zoom the external
-// camera like the arrow keys. Once the race is over, a fresh press of MenuConfirm is Enter, which
-// cuts the wait after the race (the time bonus count included) short.
+// camera like the arrow keys; in the cockpit view they look around instead. Once the race is over,
+// a fresh press of MenuConfirm is Enter, which cuts the wait after the race (the time bonus count
+// included) short.
 // Rumble: light when running over a pedestrian, strong when crashing into another car.
 
 #include "constants.h"
@@ -58,11 +59,20 @@ static const struct {
     { eGamepad_action_look_left, KEYMAP_LOOK_LEFT },
     { eGamepad_action_look_forward, KEYMAP_LOOK_FORWARD },
     { eGamepad_action_look_right, KEYMAP_LOOK_RIGHT },
-    // The external camera (PollCameraControls); in the map they scroll it (CheckMapRenderMove)
-    { eGamepad_action_camera_zoom_in, KEYMAP_MOVE_UP },
-    { eGamepad_action_camera_zoom_out, KEYMAP_MOVE_DOWN },
-    { eGamepad_action_camera_left, KEYMAP_MOVE_LEFT },
-    { eGamepad_action_camera_right, KEYMAP_MOVE_RIGHT },
+};
+
+// Camera actions: the key function for the external camera (PollCameraControls), which also
+// scrolls the map (CheckMapRenderMove), and the one for the cockpit view, where the external camera
+// doesn't move (-1: none)
+static const struct {
+    tHarness_gamepad_action action;
+    int external;
+    int cockpit;
+} gGamepad_camera_actions[] = {
+    { eGamepad_action_camera_zoom_in, KEYMAP_MOVE_UP, KEYMAP_LOOK_FORWARD },
+    { eGamepad_action_camera_zoom_out, KEYMAP_MOVE_DOWN, -1 },
+    { eGamepad_action_camera_left, KEYMAP_MOVE_LEFT, KEYMAP_LOOK_LEFT },
+    { eGamepad_action_camera_right, KEYMAP_MOVE_RIGHT, KEYMAP_LOOK_RIGHT },
 };
 
 static int GamepadInputHeld(const tHarness_gamepad_state* pState, int pInput) {
@@ -150,6 +160,8 @@ static void GamepadRaceKeys(int* pKeys, int pMark) {
     // Set when MenuConfirm was up after the race was over, so that a button held at the finish
     // (Handbrake is on A by default) doesn't cut the wait after the race short
     static int finish_skip_armed;
+    int cockpit;
+    int function;
     size_t i;
 
     for (i = 0; i < COUNT_OF(gGamepad_key_actions); i++) {
@@ -160,11 +172,23 @@ static void GamepadRaceKeys(int* pKeys, int pMark) {
     if (GamepadActionHeld(&gGamepad, eGamepad_action_pratcam)) {
         GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_PRATCAM]);
     }
+    cockpit = gProgram_state.cockpit_on && !gMap_mode;
+    for (i = 0; i < COUNT_OF(gGamepad_camera_actions); i++) {
+        function = cockpit ? gGamepad_camera_actions[i].cockpit : gGamepad_camera_actions[i].external;
+        if (function >= 0 && GamepadActionHeld(&gGamepad, gGamepad_camera_actions[i].action)) {
+            GamepadPressKey(pKeys, pMark, gKey_mapping[function]);
+        }
+    }
     // The game has no key of its own for this: left and right held together turn the camera
-    // back behind the car (PollCameraControls). The zoom stays as it is
+    // back behind the car (PollCameraControls). The zoom stays as it is. In the cockpit view it
+    // looks forward
     if (GamepadActionHeld(&gGamepad, eGamepad_action_camera_reset)) {
-        GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_MOVE_LEFT]);
-        GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_MOVE_RIGHT]);
+        if (cockpit) {
+            GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_LOOK_FORWARD]);
+        } else {
+            GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_MOVE_LEFT]);
+            GamepadPressKey(pKeys, pMark, gKey_mapping[KEYMAP_MOVE_RIGHT]);
+        }
     }
     // Once the race is over, Enter ends the wait after it (MungeRaceFinished)
     if (!gRace_finished) {
