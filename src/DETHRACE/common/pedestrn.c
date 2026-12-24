@@ -3972,50 +3972,6 @@ void DoPedReport(void) {
     fclose(f);
 }
 
-#ifdef DETHRACE_3DFX_PATCH
-static br_token_value gProxRayBlendTokens[3] = {
-    { BRT_BLEND_B, { .u32 = 1u } },
-    { BRT_OPACITY_X, { .x = 0x800000 } },
-    { 0 }
-};
-
-// Draws a segment of the proximity ray as a constant (on-screen) width quad through BRender
-static void DrawProxRaySegmentBR(br_vector3* pStart, br_vector3* pEnd) {
-    br_vector3 dir;
-    br_vector3 perp;
-    br_scalar len;
-    br_scalar half_w;
-
-    BrVector3Sub(&dir, pEnd, pStart);
-    perp.v[0] = dir.v[1];
-    perp.v[1] = -dir.v[0];
-    perp.v[2] = 0.f;
-    len = BrVector3Length(&perp);
-    if (len < 1e-6f) {
-        BrVector3Set(&perp, 1.f, 0.f, 0.f);
-        len = 1.f;
-    }
-    half_w = -(pStart->v[2] + pEnd->v[2]) * 0.0008f * 0.5f;
-    if (half_w < 0.0003f) {
-        half_w = 0.0003f;
-    }
-    BrVector3Scale(&perp, &perp, half_w / len);
-
-    // The face is (0, 2, 1)
-    // Triangle 1: start-left, end-left, end-right
-    BrVector3Sub(&gLine_model->vertices[0].p, pStart, &perp);
-    BrVector3Sub(&gLine_model->vertices[1].p, pEnd, &perp);
-    BrVector3Add(&gLine_model->vertices[2].p, pEnd, &perp);
-    BrModelUpdate(gLine_model, BR_MODU_VERTEX_POSITIONS);
-    BrZbSceneRenderAdd(gLine_actor);
-
-    // Triangle 2: start-left, end-right, start-right
-    BrVector3Add(&gLine_model->vertices[1].p, pStart, &perp);
-    BrModelUpdate(gLine_model, BR_MODU_VERTEX_POSITIONS);
-    BrZbSceneRenderAdd(gLine_actor);
-}
-#endif
-
 // IDA: void __usercall RenderProximityRays(br_pixelmap *pRender_screen@<EAX>, br_pixelmap *pDepth_buffer@<EDX>, br_actor *pCamera@<EBX>, br_matrix34 *pCamera_to_world@<ECX>, tU32 pTime)
 // FUNCTION: CARM95 0x00460696
 void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer, br_actor* pCamera, br_matrix34* pCamera_to_world, tU32 pTime) {
@@ -4036,32 +3992,18 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
     br_model* car_model;
     br_scalar distance;
     br_scalar t;
-#ifdef DETHRACE_3DFX_PATCH
-    int use_line_actor;
-#endif
 
     the_time = GetTotalTime();
 #ifdef DETHRACE_3DFX_PATCH
-    // Only set up the line actor when there is a ray to draw
-    use_line_actor = 0;
     if (gNo_2d_effects) {
-        for (i = 0; i < COUNT_OF(gProximity_rays); i++) {
-            if (gProximity_rays[i].start_time != 0) {
-                use_line_actor = 1;
-                break;
-            }
-        }
-    }
-    if (use_line_actor) {
         BrActorRemove(gLine_actor);
         BrActorAdd(pCamera, gLine_actor);
-        gLine_material->extra_prim = gProxRayBlendTokens;
-        BrMaterialUpdate(gLine_material, BR_MATU_EXTRA_PRIM);
-        for (i = 0; i < 3; i++) {
-            gLine_model->vertices[i].red = 215;
-            gLine_model->vertices[i].grn = 255;
-            gLine_model->vertices[i].blu = 233;
-        }
+        gLine_model->vertices[0].red = 128;
+        gLine_model->vertices[0].grn = 128;
+        gLine_model->vertices[0].blu = 255;
+        gLine_model->vertices[1].red = 255;
+        gLine_model->vertices[1].grn = 255;
+        gLine_model->vertices[1].blu = 255;
         BrModelUpdate(gLine_model, BR_MODU_ALL);
     }
 #endif
@@ -4108,33 +4050,17 @@ void RenderProximityRays(br_pixelmap* pRender_screen, br_pixelmap* pDepth_buffer
                     to_pos.v[X] += SRandomPosNeg(0.1f);
                     to_pos.v[Y] += SRandomPosNeg(0.1f);
                     to_pos.v[Z] += SRandomPosNeg(0.1f);
-#ifdef DETHRACE_3DFX_PATCH
-                    if (gNo_2d_effects) {
-                        DrawProxRaySegmentBR(&to_pos, &from_pos);
-                    } else
-#endif
-                    {
-                        DrawLine3D(&to_pos, &from_pos, pRender_screen, pDepth_buffer, gProx_ray_shade_table);
-                    }
+                    DrawLine3D(&to_pos, &from_pos, pRender_screen, pDepth_buffer, gProx_ray_shade_table);
                     BrVector3Copy(&from_pos, &to_pos);
                     t += 0.05f;
                 } while (t < distance);
-#ifdef DETHRACE_3DFX_PATCH
-                if (gNo_2d_effects) {
-                    DrawProxRaySegmentBR(&ped_pos_cam, &from_pos);
-                } else
-#endif
-                {
-                    DrawLine3D(&ped_pos_cam, &from_pos, pRender_screen, pDepth_buffer, gProx_ray_shade_table);
-                }
+                DrawLine3D(&ped_pos_cam, &from_pos, pRender_screen, pDepth_buffer, gProx_ray_shade_table);
             }
         }
     }
     EndPipingSession();
 #ifdef DETHRACE_3DFX_PATCH
-    if (use_line_actor) {
-        gLine_material->extra_prim = NULL;
-        BrMaterialUpdate(gLine_material, BR_MATU_EXTRA_PRIM);
+    if (gNo_2d_effects) {
         BrActorRemove(gLine_actor);
         BrActorAdd(gDont_render_actor, gLine_actor);
     }
